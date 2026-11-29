@@ -50,9 +50,6 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
   const [now, setNow] = useState<number>(Date.now());
   const [pokeMood, setPokeMood] = useState<Mood | null>(null);
   const pokeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  
-  // 记录睡前真实的精力值
-  const [energyBeforeSleep, setEnergyBeforeSleep] = useState<number | null>(null);
 
   // ===== 统一业务弹窗 =====
   const [dialogVisible, setDialogVisible] = useState(false);
@@ -186,61 +183,28 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
     if (isSleeping) return handleWakeUp();
     if (!canStartSleep(energy)) return showDialog('雾璃现在精力充沛，不需要睡觉呢。', 'moon');
     
-    setEnergyBeforeSleep(energy);
     startSleep();
     useWuliliStore.getState().markInteraction('sleep');
   }, [isTraveling, isStreaming, isSleeping, energy, startSleep, showDialog]);
 
-  // 🔥 绝对时间锁叫醒逻辑
+  // 🔥 科学叫醒逻辑：底层已经按小时算好了，这里只负责停止并展示
   const handleWakeUp = useCallback(() => {
     const sleepElapsedMs = isSleeping && sleepStartedAt ? Date.now() - sleepStartedAt : 0;
     const totalSec = sleepTotalSeconds + sleepElapsedMs / 1000;
     const hoursSlept = totalSec / 3600;
 
+    // 仅用于弹窗展示的计算结果
     const energyGain = hoursSlept * 12.5;
-    const moodGain = hoursSlept * 10;
-    const healthGain = hoursSlept * 5;
+    const moodGain = hoursSlept * 5;
+    const healthGain = hoursSlept * 3;
 
     stopSleep();
 
-    // 延迟一帧写入，绝对错开底层的心跳计算
-    setTimeout(() => {
-      useWuliliStore.setState((prev) => {
-        const s = prev.state.stats;
-        const baseEnergy = energyBeforeSleep !== null ? energyBeforeSleep : s.energy;
-        
-        let finalEnergy = Math.min(100, baseEnergy + energyGain);
-        
-        // 强制兜底：睡满 6 小时且睡前极累，强制 100
-        if (hoursSlept >= 6 && baseEnergy < 50) {
-          finalEnergy = 100;
-        }
-
-        return {
-          state: {
-            ...prev.state,
-            // 🔥 核心：强行重置底层的计时器，告诉系统“刚刚才结算过”，防止切回前台补扣时间！
-            lastTickAt: Date.now(),
-            stats: {
-              ...s,
-              energy: finalEnergy,
-              mood: Math.min(100, s.mood + moodGain),
-              health: Math.min(100, s.health + healthGain),
-              // 🔥 强行保底饥饿度，防止因饿极扣血
-              hunger: Math.max(50, s.hunger), 
-            },
-          },
-        };
-      });
-
-      setEnergyBeforeSleep(null);
-
-      showDialog(
-        `雾璃睡了 ${formatSleepDuration(totalSec)}。\n\n${hoursSlept >= 6 && (energyBeforeSleep ?? 0) < 50 ? '她睡得很饱，精力全满！' : `精力 +${Math.round(energyGain)}`}\n心情 +${Math.round(moodGain)}`,
-        'sunny'
-      );
-    }, 50);
-  }, [isSleeping, sleepStartedAt, sleepTotalSeconds, stopSleep, showDialog, energyBeforeSleep]);
+    showDialog(
+      `雾璃睡了 ${formatSleepDuration(totalSec)}。\n\n精力 +${Math.round(energyGain)}\n心情 +${Math.round(moodGain)}\n健康 +${Math.round(healthGain)}`,
+      'sunny'
+    );
+  }, [isSleeping, sleepStartedAt, sleepTotalSeconds, stopSleep, showDialog]);
 
   const streamElapsedMs = isStreaming && streamStartedAt ? now - streamStartedAt : 0;
   const sleepElapsedMs = isSleeping && sleepStartedAt ? now - sleepStartedAt : 0;
