@@ -78,10 +78,23 @@ function applyDecayToStats(state: WuliliState, elapsedHours: number): WuliliStat
   const hours = clamp(elapsedHours, 0, 24 * 7);
   if (hours <= 0) return state;
 
+  // 🔥 核心逻辑：睡眠期间的专属数值变动（加血、慢速消耗）
   if (isSleepingNow()) {
-    return { ...state, lastTickAt: Date.now() };
+    const newStats = { ...state.stats };
+    
+    // 1. 精神：每小时 +12.5（封顶 100）
+    newStats.energy = clampStat('energy', newStats.energy + (12.5 * hours));
+    // 2. 饥饿：每小时 -1.6（睡眠消耗慢，但依然会饿）
+    newStats.hunger = clampStat('hunger', newStats.hunger - (1.6 * hours));
+    // 3. 心情：每小时 +5（睡眠慢慢治愈心情）
+    newStats.mood = clampStat('mood', newStats.mood + (5 * hours));
+    // 4. 健康：每小时 +3（睡眠修复身体）
+    newStats.health = clampStat('health', newStats.health + (3 * hours));
+
+    return { ...state, stats: newStats, lastTickAt: Date.now() };
   }
 
+  // ===== 以下为“清醒”状态的原有逻辑 =====
   const streaming = isStreamingNow();
   const bonus = getBonus();
   const sleepDeprivation = computeSleepDeprivation(state.lastSleptAt, state.createdAt);
@@ -200,23 +213,6 @@ export const useWuliliStore = create<WuliliStore>((set, get) => ({
   persist: async () => { await storageSet(STORAGE_KEYS.wuliliState, get().state); },
 
   applyTimeDecay: () => {
-    // 🔥 绝对防漏锁：只要底层检测到睡眠，或者UI显示在睡眠，绝不扣血！
-    let currentSleeping = isSleepingNow();
-    try {
-       const { useSleepStore } = require('@/store/useSleepStore');
-       if (useSleepStore.getState().state.isSleeping) {
-         currentSleeping = true;
-       }
-    } catch {}
-
-    if (currentSleeping) {
-      const current = get().state;
-      const sleepingState = { ...current, lastTickAt: Date.now() };
-      set({ state: sleepingState });
-      void storageSet(STORAGE_KEYS.wuliliState, sleepingState);
-      return;
-    }
-
     const current = get().state;
     const rolled = rollCycleIfNeeded(current);
     const elapsed = (Date.now() - rolled.lastTickAt) / HOUR_MS;
@@ -226,6 +222,7 @@ export const useWuliliStore = create<WuliliStore>((set, get) => ({
       return;
     }
 
+    // 让 applyDecayToStats 内部去判断是“睡觉”还是“清醒”
     const next = applyDecayToStats(rolled, elapsed);
     set({ state: next });
     void storageSet(STORAGE_KEYS.wuliliState, next);
@@ -449,4 +446,4 @@ function rollCycleIfNeeded(state: ExtendedWuliliState): ExtendedWuliliState {
 
 export function pickRandomIllnessSeverity(): number {
   return clamp(randomFloat(0.8, 2.2), 0, 5);
-}
+                                           }
