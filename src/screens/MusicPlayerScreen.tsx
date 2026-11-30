@@ -1,6 +1,6 @@
 // src/screens/MusicPlayerScreen.tsx
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, Text, View, ActivityIndicator } from 'react-native';
+import { FlatList, Pressable, Text, View, ActivityIndicator, Image, Modal } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useFocusEffect } from '@react-navigation/native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -42,6 +42,9 @@ interface ManifestFile {
   updatedAt: string;
 }
 
+// 🔥 识别图片的工具函数
+const isImageFile = (path: string) => /\.(jpg|jpeg|png|webp|gif)$/i.test(path);
+
 export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
   const [currentPath, setCurrentPath] = useState<string>(
     route.params?.initialPath || GITHUB_PATHS.music,
@@ -49,6 +52,9 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
   const [allFiles, setAllFiles] = useState<ManifestFile[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<boolean>(false);
+
+  // 用于全屏查看大图的弹窗
+  const [viewingImage, setViewingImage] = useState<string | null>(null);
 
   const [playback, setPlayback] = useState<PlaybackState>({
     current: null,
@@ -86,7 +92,6 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
     void fetchManifest();
   }, []);
 
-  // 进页面占用音频（暂停 BGM）；离开时释放 + 清空队列
   useFocusEffect(
     useCallback(() => {
       bgmManager.acquireExternal('memory-player');
@@ -107,7 +112,7 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
     );
 
     const folderSet = new Set<string>();
-    const musicItems: any[] = [];
+    const memoryItems: any[] = [];
 
     for (const f of inFolder) {
       const rel = f.path.slice(prefix.length);
@@ -115,11 +120,14 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
       if (slashIdx >= 0) {
         folderSet.add(prefix + rel.slice(0, slashIdx));
       } else {
-        const kind = detectMemoryKind(f.path);
-        if (kind !== 'music') continue;
-        musicItems.push({
+        // 🔥 核心修改：这里不再只保留 'music'，而是保留图片和音乐
+        const isImg = isImageFile(f.path);
+        const kind = isImg ? 'image' : detectMemoryKind(f.path);
+        if (kind !== 'music' && kind !== 'image') continue; // 只过滤掉未知文件
+
+        memoryItems.push({
           id: f.path,
-          kind: 'music',
+          kind: kind,
           name: rel,
           displayName: humanizeFileName(rel),
           path: f.path,
@@ -141,9 +149,12 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
       sha: p,
     }));
 
-    musicItems.sort((a, b) => a.displayName.localeCompare(b.displayName, 'zh-CN'));
-    return { folders: dirs, items: musicItems };
+    memoryItems.sort((a, b) => a.displayName.localeCompare(b.displayName, 'zh-CN'));
+    return { folders: dirs, items: memoryItems };
   }, [allFiles, currentPath]);
+
+  // 提取纯音频列表，给 TrackPlayer 用
+  const audioItems = useMemo(() => items.filter((i) => i.kind === 'music'), [items]);
 
   const handleFolderPress = (path: string) => setCurrentPath(path);
 
@@ -177,12 +188,12 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
   useTrackPlayerEvents([Event.PlaybackActiveTrackChanged], async (event) => {
     try {
       const index = event.index;
-      if (typeof index === 'number' && index >= 0 && index < items.length) {
+      if (typeof index === 'number' && index >= 0 && index < audioItems.length) {
         setCurrentIndex(index);
         isSeekingRef.current = false;
         setPlayback((prev) => ({
           ...prev,
-          current: items[index],
+          current: audioItems[index],
           status: 'loading',
           position: 0,
           duration: 0,
@@ -204,7 +215,7 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
   const ensureQueue = useCallback(
     async (startIndex: number) => {
       await TrackPlayer.reset();
-      const tracks = buildTracks(items);
+      const tracks = buildTracks(audioItems);
       await TrackPlayer.add(tracks);
       await TrackPlayer.setRepeatMode(RepeatMode.Queue);
       queueReadyRef.current = true;
@@ -212,13 +223,13 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
       await TrackPlayer.play();
       setCurrentIndex(startIndex);
     },
-    [items, buildTracks],
+    [audioItems, buildTracks],
   );
 
   const handlePlayAt = useCallback(
     async (index: number) => {
       try {
-        const item = items[index];
+        const item = audioItems[index];
         if (!item) return;
 
         setPlayback({
@@ -253,7 +264,7 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
         setPlayback((prev) => ({ ...prev, status: 'error', error: '播放失败' }));
       }
     },
-    [items, ensureQueue],
+    [audioItems, ensureQueue],
   );
 
   const handleTogglePlay = useCallback(async () => {
@@ -269,12 +280,8 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
     } catch {}
   }, []);
 
-  const handleSeekStart = useCallback(() => {
-    isSeekingRef.current = true;
-  }, []);
-
+  const handleSeekStart = useCallback(() => { isSeekingRef.current = true; }, []);
   const handleSeekChange = useCallback(() => {}, []);
-
   const handleSeekComplete = useCallback(async (value: number) => {
     try {
       await TrackPlayer.seekTo(value);
@@ -288,12 +295,12 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
   const handleNext = useCallback(async () => {
     try {
       const activeIndex = await TrackPlayer.getActiveTrackIndex();
-      if (typeof activeIndex === 'number' && activeIndex + 1 < items.length) {
+      if (typeof activeIndex === 'number' && activeIndex + 1 < audioItems.length) {
         await TrackPlayer.skipToNext();
         await TrackPlayer.play();
       }
     } catch {}
-  }, [items.length]);
+  }, [audioItems.length]);
 
   const handlePrevious = useCallback(async () => {
     try {
@@ -398,15 +405,42 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
             );
           }
 
-          const musicIndex = index - 1 - folders.length;
-          const isCurrent = currentIndex === musicIndex;
+          // 🔥 核心修改：如果是图片，直接渲染图片卡片
+          if (item.kind === 'image') {
+            return (
+              <Pressable
+                onPress={() => setViewingImage(item.downloadUrl)}
+                style={{
+                  marginBottom: 12,
+                  borderRadius: 16,
+                  overflow: 'hidden',
+                  backgroundColor: '#1E293B',
+                  borderWidth: 1,
+                  borderColor: '#334155',
+                }}
+              >
+                <Image
+                  source={{ uri: item.downloadUrl }}
+                  style={{ width: '100%', height: 200 }}
+                  resizeMode="cover"
+                />
+                <View style={{ padding: 12, backgroundColor: 'rgba(15,23,42,0.8)', position: 'absolute', bottom: 0, left: 0, right: 0 }}>
+                  <Text style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '700' }}>{item.displayName}</Text>
+                </View>
+              </Pressable>
+            );
+          }
+
+          // 音频列表处理逻辑
+          const audioIndex = audioItems.findIndex((a) => a.id === item.id);
+          const isCurrent = currentIndex === audioIndex;
 
           return (
             <View className={isCurrent ? 'rounded-2xl border-2 border-primary' : ''}>
               <View className="relative">
                 <MemoryListItem
                   item={item}
-                  onPress={() => void handlePlayAt(musicIndex)}
+                  onPress={() => void handlePlayAt(audioIndex)}
                 />
               </View>
               {isCurrent && (
@@ -426,6 +460,26 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
         }}
         showsVerticalScrollIndicator={false}
       />
+      
+      {/* 全屏查看图片的 Modal */}
+      <Modal visible={!!viewingImage} transparent animationType="fade">
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', alignItems: 'center' }}
+          onPress={() => setViewingImage(null)}
+        >
+          {viewingImage && (
+            <Image
+              source={{ uri: viewingImage }}
+              style={{ width: '100%', height: '80%' }}
+              resizeMode="contain"
+            />
+          )}
+          <View style={{ position: 'absolute', top: 50, right: 20 }}>
+            <Ionicons name="close-circle" size={36} color="#FFF" />
+          </View>
+        </Pressable>
+      </Modal>
+
       {playback.current && (
         <View className="absolute left-4 right-4 bottom-4">
           <MediaPlayerBar
@@ -438,7 +492,7 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
             onNext={handleNext}
             onStop={handleStop}
             hasPrevious={currentIndex > 0}
-            hasNext={currentIndex >= 0 && currentIndex + 1 < items.length}
+            hasNext={currentIndex >= 0 && currentIndex + 1 < audioItems.length}
           />
         </View>
       )}
