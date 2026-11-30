@@ -35,7 +35,7 @@ const AVATAR_FILE_MAP: Record<Mood, string> = {
 
 const AVATAR_SCALE = 1.70;
 const AVATAR_TOP_RATIO = 0.10;
-const AVATAR_RIGHT_ANCHOR = 0.50;
+const AVATAR_RIGHT_ANCHOR = 0.70;
 const POKE_DURATION_MS = 3000;
 
 export function WuliliScreen({ navigation }: Props): React.JSX.Element {
