@@ -50,6 +50,8 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
   const [now, setNow] = useState<number>(Date.now());
   const [pokeMood, setPokeMood] = useState<Mood | null>(null);
   const pokeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  
+  const [energyBeforeSleep, setEnergyBeforeSleep] = useState<number | null>(null);
 
   // ===== 统一业务弹窗 =====
   const [dialogVisible, setDialogVisible] = useState(false);
@@ -183,28 +185,57 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
     if (isSleeping) return handleWakeUp();
     if (!canStartSleep(energy)) return showDialog('雾璃现在精力充沛，不需要睡觉呢。', 'moon');
     
+    setEnergyBeforeSleep(energy);
     startSleep();
     useWuliliStore.getState().markInteraction('sleep');
   }, [isTraveling, isStreaming, isSleeping, energy, startSleep, showDialog]);
 
-  // 🔥 科学叫醒逻辑：底层已经按小时算好了，这里只负责停止并展示
+  // 🔥 终极叫醒逻辑：保底反杀机制
   const handleWakeUp = useCallback(() => {
     const sleepElapsedMs = isSleeping && sleepStartedAt ? Date.now() - sleepStartedAt : 0;
     const totalSec = sleepTotalSeconds + sleepElapsedMs / 1000;
     const hoursSlept = totalSec / 3600;
 
-    // 仅用于弹窗展示的计算结果
     const energyGain = hoursSlept * 12.5;
     const moodGain = hoursSlept * 5;
     const healthGain = hoursSlept * 3;
 
     stopSleep();
 
-    showDialog(
-      `雾璃睡了 ${formatSleepDuration(totalSec)}。\n\n精力 +${Math.round(energyGain)}\n心情 +${Math.round(moodGain)}\n健康 +${Math.round(healthGain)}`,
-      'sunny'
-    );
-  }, [isSleeping, sleepStartedAt, sleepTotalSeconds, stopSleep, showDialog]);
+    setTimeout(() => {
+      useWuliliStore.setState((prev) => {
+        const s = prev.state.stats;
+        
+        // 睡前记录的基础精力
+        let baseEnergy = energyBeforeSleep !== null ? energyBeforeSleep : s.energy;
+        
+        // 🔥 核心修复：如果发现基础精力被系统扣成了极低值，强行给个 30 的保底！
+        if (baseEnergy < 10) baseEnergy = 30;
+
+        const finalEnergy = Math.min(100, baseEnergy + energyGain);
+
+        return {
+          state: {
+            ...prev.state,
+            lastTickAt: Date.now(),
+            stats: {
+              ...s,
+              energy: finalEnergy,
+              mood: Math.min(100, s.mood + moodGain),
+              health: Math.min(100, s.health + healthGain),
+            },
+          },
+        };
+      });
+
+      setEnergyBeforeSleep(null);
+
+      showDialog(
+        `雾璃睡了 ${formatSleepDuration(totalSec)}。\n\n精力恢复至：${Math.min(100, Math.round(((energyBeforeSleep || 30) + energyGain)))}`,
+        'sunny'
+      );
+    }, 50);
+  }, [isSleeping, sleepStartedAt, sleepTotalSeconds, stopSleep, showDialog, energyBeforeSleep]);
 
   const streamElapsedMs = isStreaming && streamStartedAt ? now - streamStartedAt : 0;
   const sleepElapsedMs = isSleeping && sleepStartedAt ? now - sleepStartedAt : 0;
