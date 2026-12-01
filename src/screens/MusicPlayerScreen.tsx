@@ -42,7 +42,6 @@ interface ManifestFile {
   updatedAt: string;
 }
 
-// 🔥 识别图片的工具函数
 const isImageFile = (path: string) => /\.(jpg|jpeg|png|webp|gif)$/i.test(path);
 
 export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
@@ -52,8 +51,6 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
   const [allFiles, setAllFiles] = useState<ManifestFile[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<boolean>(false);
-
-  // 用于全屏查看大图的弹窗
   const [viewingImage, setViewingImage] = useState<string | null>(null);
 
   const [playback, setPlayback] = useState<PlaybackState>({
@@ -70,7 +67,6 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
   const trackPlayerState = usePlaybackState();
   const progress = useProgress(250);
 
-  // ===== 拉取 manifest =====
   const fetchManifest = async () => {
     setLoading(true);
     setError(false);
@@ -104,7 +100,6 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
     }, []),
   );
 
-  // ===== 从 manifest 提取当前目录的 folders + items =====
   const { folders, items } = useMemo(() => {
     const prefix = currentPath.endsWith('/') ? currentPath : `${currentPath}/`;
     const inFolder = allFiles.filter(
@@ -120,10 +115,9 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
       if (slashIdx >= 0) {
         folderSet.add(prefix + rel.slice(0, slashIdx));
       } else {
-        // 🔥 核心修改：这里不再只保留 'music'，而是保留图片和音乐
         const isImg = isImageFile(f.path);
         const kind = isImg ? 'image' : detectMemoryKind(f.path);
-        if (kind !== 'music' && kind !== 'image') continue; // 只过滤掉未知文件
+        if (kind !== 'music' && kind !== 'image') continue;
 
         memoryItems.push({
           id: f.path,
@@ -153,7 +147,6 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
     return { folders: dirs, items: memoryItems };
   }, [allFiles, currentPath]);
 
-  // 提取纯音频列表，给 TrackPlayer 用
   const audioItems = useMemo(() => items.filter((i) => i.kind === 'music'), [items]);
 
   const handleFolderPress = (path: string) => setCurrentPath(path);
@@ -405,33 +398,26 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
             );
           }
 
-          // 🔥 核心修改：如果是图片，直接渲染图片卡片
+          // 🔥 如果是图片，渲染成图片卡片
           if (item.kind === 'image') {
             return (
               <Pressable
                 onPress={() => setViewingImage(item.downloadUrl)}
-                style={{
-                  marginBottom: 12,
-                  borderRadius: 16,
-                  overflow: 'hidden',
-                  backgroundColor: '#1E293B',
-                  borderWidth: 1,
-                  borderColor: '#334155',
-                }}
+                className="mb-3 rounded-2xl overflow-hidden bg-card dark:bg-dark-card border border-border dark:border-dark-border"
               >
                 <Image
                   source={{ uri: item.downloadUrl }}
                   style={{ width: '100%', height: 200 }}
                   resizeMode="cover"
                 />
-                <View style={{ padding: 12, backgroundColor: 'rgba(15,23,42,0.8)', position: 'absolute', bottom: 0, left: 0, right: 0 }}>
-                  <Text style={{ color: '#F8FAFC', fontSize: 14, fontWeight: '700' }}>{item.displayName}</Text>
+                <View className="p-3 bg-black/60 absolute bottom-0 left-0 right-0">
+                  <Text className="text-white text-sm font-bold">{item.displayName}</Text>
                 </View>
               </Pressable>
             );
           }
 
-          // 音频列表处理逻辑
+          // 音频
           const audioIndex = audioItems.findIndex((a) => a.id === item.id);
           const isCurrent = currentIndex === audioIndex;
 
@@ -460,8 +446,26 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
         }}
         showsVerticalScrollIndicator={false}
       />
-      
-      {/* 全屏查看图片的 Modal */}
+
+      {/* 底部播放器 */}
+      {playback.current && (
+        <View className="absolute left-4 right-4 bottom-4">
+          <MediaPlayerBar
+            playback={playback}
+            onTogglePlay={handleTogglePlay}
+            onSeekStart={handleSeekStart}
+            onSeekChange={handleSeekChange}
+            onSeekComplete={handleSeekComplete}
+            onPrevious={handlePrevious}
+            onNext={handleNext}
+            onStop={handleStop}
+            hasPrevious={currentIndex > 0}
+            hasNext={currentIndex >= 0 && currentIndex + 1 < audioItems.length}
+          />
+        </View>
+      )}
+
+      {/* 全屏看图的 Modal 放在最外层末尾，绝对不影响列表背景 */}
       <Modal visible={!!viewingImage} transparent animationType="fade">
         <Pressable
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', alignItems: 'center' }}
@@ -479,23 +483,6 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
           </View>
         </Pressable>
       </Modal>
-
-      {playback.current && (
-        <View className="absolute left-4 right-4 bottom-4">
-          <MediaPlayerBar
-            playback={playback}
-            onTogglePlay={handleTogglePlay}
-            onSeekStart={handleSeekStart}
-            onSeekChange={handleSeekChange}
-            onSeekComplete={handleSeekComplete}
-            onPrevious={handlePrevious}
-            onNext={handleNext}
-            onStop={handleStop}
-            hasPrevious={currentIndex > 0}
-            hasNext={currentIndex >= 0 && currentIndex + 1 < audioItems.length}
-          />
-        </View>
-      )}
     </ScreenContainer>
   );
 }
