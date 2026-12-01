@@ -398,7 +398,7 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
             );
           }
 
-          // 🔥 如果是图片，渲染成图片卡片
+          // 🔥 关键点：如果是图片，强制显示调试黑框和 URL
           if (item.kind === 'image') {
             return (
               <Pressable
@@ -407,9 +407,17 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
               >
                 <Image
                   source={{ uri: item.downloadUrl }}
-                  style={{ width: '100%', height: 200 }}
-                  resizeMode="cover"
+                  style={{ width: '100%', height: 200, backgroundColor: '#1E293B' }}
+                  resizeMode="contain"
                 />
+                
+                {/* 调试黑框 */}
+                <View style={{ position: 'absolute', top: 4, left: 4, right: 4, backgroundColor: 'rgba(0,0,0,0.8)', padding: 4 }}>
+                  <Text style={{ color: '#00FF00', fontSize: 10 }} numberOfLines={2}>
+                    {item.downloadUrl}
+                  </Text>
+                </View>
+
                 <View className="p-3 bg-black/60 absolute bottom-0 left-0 right-0">
                   <Text className="text-white text-sm font-bold">{item.displayName}</Text>
                 </View>
@@ -447,7 +455,6 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
         showsVerticalScrollIndicator={false}
       />
 
-      {/* 底部播放器 */}
       {playback.current && (
         <View className="absolute left-4 right-4 bottom-4">
           <MediaPlayerBar
@@ -465,7 +472,6 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
         </View>
       )}
 
-      {/* 全屏看图的 Modal 放在最外层末尾，绝对不影响列表背景 */}
       <Modal visible={!!viewingImage} transparent animationType="fade">
         <Pressable
           style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', alignItems: 'center' }}
