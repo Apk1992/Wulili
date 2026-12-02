@@ -42,7 +42,8 @@ interface ManifestFile {
   updatedAt: string;
 }
 
-const isImageFile = (path: string) => /\.(jpg|jpeg|png|webp|gif)$/i.test(path);
+// 🔥 超强识别：只要包含这些后缀，就是图片
+const isImageFile = (path: string) => /\.(jpg|jpeg|png|webp|gif|bmp)$/i.test(path);
 
 export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
   const [currentPath, setCurrentPath] = useState<string>(
@@ -115,8 +116,13 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
       if (slashIdx >= 0) {
         folderSet.add(prefix + rel.slice(0, slashIdx));
       } else {
+        // 🔥 核心：暴力强制判定图片
         const isImg = isImageFile(f.path);
+        
+        // 如果系统没认出来，我们自己认！
         const kind = isImg ? 'image' : detectMemoryKind(f.path);
+        
+        // 只要不是图片，也不是音乐，就跳过（跳过未知文件）
         if (kind !== 'music' && kind !== 'image') continue;
 
         memoryItems.push({
@@ -398,7 +404,7 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
             );
           }
 
-          // 🔥 关键点：如果是图片，强制显示调试黑框和 URL
+          // 🔥 只要 kind 被判定为 image，直接变成图片卡片
           if (item.kind === 'image') {
             return (
               <Pressable
@@ -408,16 +414,8 @@ export function MusicPlayerScreen({ route }: Props): React.JSX.Element {
                 <Image
                   source={{ uri: item.downloadUrl }}
                   style={{ width: '100%', height: 200, backgroundColor: '#1E293B' }}
-                  resizeMode="contain"
+                  resizeMode="cover"
                 />
-                
-                {/* 调试黑框 */}
-                <View style={{ position: 'absolute', top: 4, left: 4, right: 4, backgroundColor: 'rgba(0,0,0,0.8)', padding: 4 }}>
-                  <Text style={{ color: '#00FF00', fontSize: 10 }} numberOfLines={2}>
-                    {item.downloadUrl}
-                  </Text>
-                </View>
-
                 <View className="p-3 bg-black/60 absolute bottom-0 left-0 right-0">
                   <Text className="text-white text-sm font-bold">{item.displayName}</Text>
                 </View>
