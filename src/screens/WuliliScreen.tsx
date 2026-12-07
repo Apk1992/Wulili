@@ -18,7 +18,6 @@ import { useAffinity } from '@/hooks/useAffinity';
 import { getTimeOfDayLabel, getTimeOfDay, formatDuration } from '@/utils/time';
 import { formatNumber } from '@/utils/format';
 import { canStartSleep, formatSleepDuration } from '@/data/sleepConfig';
-import { TRAVEL_DESTINATIONS } from '@/data/travelConfig';
 import { HOUSES } from '@/data/houseConfig';
 import { ActionDialogueModal } from '@/components/ActionDialogueModal';
 import type { Mood, Season } from '@/types/wulili';
@@ -92,8 +91,9 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
   const stopSleep = useSleepStore((s) => s.stop);
 
   const travelState = useTravelStore((s) => s.state);
+  const travelDestinations = useTravelStore((s) => s.destinations);
   const isTraveling = travelState.isTraveling;
-  const lastTravelResult = (travelState as any).lastTravelResult as string | null;
+  const lastTravelResult = travelState.lastTravelResult;
 
   // ===== 1s 心跳 =====
   useEffect(() => {
@@ -101,6 +101,11 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [isStreaming, isSleeping, isTraveling]);
+
+  // 🔥 App 启动触发：拉取 R2 旅游数据
+  useEffect(() => {
+    void useTravelStore.getState().hydrateDestinations();
+  }, []);
 
   // ===== 房租/事件弹窗 =====
   useEffect(() => {
@@ -111,11 +116,11 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
     }));
   }, [lastEventMessage, showDialog]);
 
-  // ===== 旅游归来照片 =====
+  // ===== 旅游归来照片（从动态 Store 读取） =====
   useEffect(() => {
     if (lastTravelResult && !isTraveling) {
       let spotInfo: { id: string; name: string; description: string; city: string } | null = null;
-      for (const dest of TRAVEL_DESTINATIONS) {
+      for (const dest of travelDestinations) {
         const spot = dest.spots.find((s) => s.id === lastTravelResult);
         if (spot) { spotInfo = { ...spot, city: dest.city }; break; }
       }
@@ -126,7 +131,7 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
         setPhotoDialogVisible(true);
       }
     }
-  }, [lastTravelResult, isTraveling]);
+  }, [lastTravelResult, isTraveling, travelDestinations]);
 
   useEffect(() => {
     return () => { if (pokeTimerRef.current) clearTimeout(pokeTimerRef.current); };
@@ -206,10 +211,8 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
       useWuliliStore.setState((prev) => {
         const s = prev.state.stats;
         
-        // 睡前记录的基础精力
         let baseEnergy = energyBeforeSleep !== null ? energyBeforeSleep : s.energy;
         
-        // 🔥 核心修复：如果发现基础精力被系统扣成了极低值，强行给个 30 的保底！
         if (baseEnergy < 10) baseEnergy = 30;
 
         const finalEnergy = Math.min(100, baseEnergy + energyGain);
@@ -429,9 +432,7 @@ export function WuliliScreen({ navigation }: Props): React.JSX.Element {
         text={photoDialogText}
         onClose={() => {
           setPhotoDialogVisible(false);
-          useTravelStore.setState((prev) => ({
-            state: { ...prev.state, lastTravelResult: null } as any,
-          }));
+          useTravelStore.getState().clearLastTravelResult();
         }}
         iconName="camera"
       />
