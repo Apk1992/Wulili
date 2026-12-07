@@ -1,3 +1,4 @@
+
 // src/screens/DeveloperConsoleScreen.tsx
 import React, { useState } from 'react';
 import {
@@ -20,11 +21,11 @@ import Button from '@/components/Button';
 import SettingRow from '@/components/SettingRow';
 import { useDialogueStore } from '@/store/useDialogueStore';
 import { useAppConfigStore } from '@/store/useAppConfigStore';
+import { TRAVEL_DESTINATIONS } from '@/data/travelConfig'; // 🔥 引入旅游数据
 import type { RootStackParamList } from '@/types/navigation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DeveloperConsole'>;
 
-// 🔥 你的 R2 控制台直达链接（方便你一键跳转粘贴）
 const R2_CONSOLE_URL = 'https://dash.cloudflare.com/';
 
 export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element {
@@ -63,6 +64,15 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
     setExportModalVisible(true);
   };
 
+  // 🔥 导出旅游数据
+  const handleExportTravel = () => {
+    const json = JSON.stringify({ destinations: TRAVEL_DESTINATIONS }, null, 2);
+    setExportTitle('导出：旅游地点与照片');
+    setR2Path('data/travel.json'); // 以后把 R2 这个文件替换掉
+    setExportJson(json);
+    setExportModalVisible(true);
+  };
+
   // ===== 复制并打开 R2 后台 =====
   const copyToClipboardAndOpenR2 = () => {
     Clipboard.setString(exportJson);
@@ -85,7 +95,7 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
     <ScreenContainer padded={false} edges={['bottom']}>
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 32 }}>
         
-        {/* 顶部提示卡片 */}
+        {/* 顶部提示 */}
         <View className="px-4 pt-4">
           <Card className="bg-primary/10 border-primary/20">
             <View className="flex-row items-center mb-2">
@@ -93,14 +103,14 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
               <Text className="ml-2 text-sm font-bold text-primary">内容发布面板</Text>
             </View>
             <Text className="text-xs text-muted dark:text-dark-muted leading-5">
-              App 直接读取 R2 上的内容。你在下方修改内容后，点击【导出】复制 JSON，然后去 Cloudflare R2 控制台覆盖对应的文件。重启 App 即可生效。
+              App 直接读取 R2 上的内容。修改后点击【导出】复制 JSON，去 Cloudflare R2 覆盖对应文件，重启 App 生效。
             </Text>
           </Card>
         </View>
 
-        {/* 发布区 */}
+        {/* 导出区 */}
         <Text className="px-4 pt-5 pb-2 text-xs font-bold text-text dark:text-dark-text">
-          第一步：导出并复制
+          导出并复制
         </Text>
 
         <View className="px-4">
@@ -110,13 +120,9 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
               <Text className="ml-2 text-sm font-semibold text-text dark:text-dark-text">台词数据</Text>
             </View>
             <Text className="text-[10px] text-muted dark:text-dark-muted mb-3">
-              保存路径: {`dialogue/dialogues.json`}
+              保存路径: dialogue/dialogues.json
             </Text>
-            <Button 
-              label="导出全部台词并复制" 
-              icon="download" 
-              onPress={handleExportDialogues} 
-            />
+            <Button label="导出全部台词并复制" icon="download" onPress={handleExportDialogues} />
           </Card>
 
           <Card className="mb-3">
@@ -125,75 +131,48 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
               <Text className="ml-2 text-sm font-semibold text-text dark:text-dark-text">物品与系统配置</Text>
             </View>
             <Text className="text-[10px] text-muted dark:text-dark-muted mb-3">
-              保存路径: {`data/config.json`}
+              保存路径: data/config.json
             </Text>
-            <Button 
-              label="导出全部配置并复制" 
-              icon="download" 
-              onPress={handleExportConfig} 
-            />
+            <Button label="导出全部配置并复制" icon="download" onPress={handleExportConfig} />
+          </Card>
+
+          {/* 🔥 新增：导出旅游数据 */}
+          <Card className="mb-3">
+            <View className="flex-row items-center mb-1">
+              <Ionicons name="airplane" size={16} color="#F59E0B" />
+              <Text className="ml-2 text-sm font-semibold text-text dark:text-dark-text">旅游地点与照片</Text>
+            </View>
+            <Text className="text-[10px] text-muted dark:text-dark-muted mb-3">
+              保存路径: data/travel.json
+            </Text>
+            <Button label="导出旅游数据并复制" icon="download" onPress={handleExportTravel} />
           </Card>
         </View>
 
         <View className="px-4 mt-2">
           <Text className="text-[10px] text-muted dark:text-dark-muted leading-4">
-            提示：素材图片（食物、服饰、人物立绘等）请直接在电脑浏览器上传到 R2 对应的 images 文件夹中，无需通过 App。
+            提示：素材图片请直接在电脑浏览器上传到 R2 对应的 images 文件夹中，无需通过 App。
           </Text>
         </View>
 
         {/* 编辑器入口 */}
         <Text className="px-4 pt-6 pb-2 text-xs font-bold text-text dark:text-dark-text">
-          第二步：在此处修改内容
+          在此处修改内容
         </Text>
-        <SettingRow
-          icon="chatbubble-ellipses"
-          label="台词编辑器"
-          value={`${remoteDialogues.length + userDialogues.length} 条`}
-          onPress={() => navigation.navigate('DialogueEditor')}
-        />
-        <SettingRow
-          icon="restaurant"
-          label="食物编辑器"
-          value={`${config.foods.length} 项`}
-          onPress={() => navigation.navigate('FoodEditor')}
-        />
-        <SettingRow
-          icon="medkit"
-          label="药品编辑器"
-          value={`${config.medicines.length} 项`}
-          onPress={() => navigation.navigate('MedicineEditor')}
-        />
-        <SettingRow
-          icon="shirt"
-          label="服装编辑器"
-          value={`${config.outfits.length} 项`}
-          onPress={() => navigation.navigate('OutfitEditor')}
-        />
-        <SettingRow
-          icon="glasses"
-          label="配饰编辑器"
-          value={`${config.accessories.length} 项`}
-          onPress={() => navigation.navigate('AccessoryEditor')}
-        />
-        <SettingRow
-          icon="game-controller"
-          label="小游戏编辑器"
-          value={`${config.minigames.length} 项`}
-          onPress={() => navigation.navigate('MinigameEditor')}
-        />
-        <SettingRow
-          icon="folder"
-          label="回忆管理"
-          value="上传、删除、重命名"
-          onPress={() => navigation.navigate('MemoryManager')}
-        />
+        <SettingRow icon="chatbubble-ellipses" label="台词编辑器" value={`${remoteDialogues.length + userDialogues.length} 条`} onPress={() => navigation.navigate('DialogueEditor')} />
+        <SettingRow icon="restaurant" label="食物编辑器" value={`${config.foods.length} 项`} onPress={() => navigation.navigate('FoodEditor')} />
+        <SettingRow icon="medkit" label="药品编辑器" value={`${config.medicines.length} 项`} onPress={() => navigation.navigate('MedicineEditor')} />
+        <SettingRow icon="shirt" label="服装编辑器" value={`${config.outfits.length} 项`} onPress={() => navigation.navigate('OutfitEditor')} />
+        <SettingRow icon="glasses" label="配饰编辑器" value={`${config.accessories.length} 项`} onPress={() => navigation.navigate('AccessoryEditor')} />
+        <SettingRow icon="game-controller" label="小游戏编辑器" value={`${config.minigames.length} 项`} onPress={() => navigation.navigate('MinigameEditor')} />
+        
+        {/* 🔥 新增入口 */}
+        <SettingRow icon="map" label="旅游地点编辑器" value={`${TRAVEL_DESTINATIONS.length} 个地点`} onPress={() => navigation.navigate('TravelEditor')} />
+        
+        <SettingRow icon="folder" label="回忆管理" value="上传、删除、重命名" onPress={() => navigation.navigate('MemoryManager')} />
 
         <View className="px-4 mt-8">
-          <Button
-            label="返回设置"
-            variant="ghost"
-            onPress={() => navigation.goBack()}
-          />
+          <Button label="返回设置" variant="ghost" onPress={() => navigation.goBack()} />
         </View>
       </ScrollView>
 
@@ -224,12 +203,7 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
               />
             </View>
 
-            <Button 
-              label="复制并跳转 R2" 
-              icon="copy"
-              variant="primary" 
-              onPress={copyToClipboardAndOpenR2} 
-            />
+            <Button label="复制并跳转 R2" icon="copy" variant="primary" onPress={copyToClipboardAndOpenR2} />
           </View>
         </View>
       </Modal>
