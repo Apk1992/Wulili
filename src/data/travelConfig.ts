@@ -9,7 +9,7 @@ export interface TravelSpot {
 
 export interface TravelDestination {
   id: string;
-  type: 'nearby' | 'domestic' | 'international'; // 🔥 旅游类型
+  type: 'nearby' | 'domestic' | 'international';
   country: string;
   city: string;
   price: number; 
@@ -18,15 +18,15 @@ export interface TravelDestination {
   spots: TravelSpot[]; 
 }
 
-export const TRAVEL_DESTINATIONS: TravelDestination[] = [
-  // ============ 周边散心 ============
+// 🔥 本地兜底数据（如果 R2 没传，或者断网，就用这个）
+export const DEFAULT_TRAVEL_DESTINATIONS: TravelDestination[] = [
   {
     id: 'nearby_park',
     type: 'nearby',
     country: '中国',
     city: '附近',
-    price: 0, // 免费
-    durationHours: 3, // 去半天
+    price: 0, 
+    durationHours: 3, 
     description: '去楼下的公园散步，看看花草，吹吹风。',
     spots: [
       { id: 'park_1', name: '公园长椅', description: '她安静地坐在长椅上发呆。', image: 'images/travel/park_bench.png' },
@@ -44,8 +44,6 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
       { id: 'river_1', name: '江边日落', description: '晚霞把她的脸映得红红的。', image: 'images/travel/riverside_sunset.png' },
     ],
   },
-  
-  // ============ 国内短途 ============
   {
     id: 'china_beijing',
     type: 'domestic',
@@ -61,7 +59,7 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
   {
     id: 'japan_kyoto',
-    type: 'domestic',
+    type: 'international', // 🔥 把日本改成国际长途了
     country: '日本',
     city: '京都',
     price: 2000,
@@ -72,8 +70,6 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
       { id: 'kyoto_2', name: '伏见稻荷大社', description: '千本鸟居，像走进了一个红色的梦。', image: 'images/travel/kyoto_shrine.png' },
     ],
   },
-
-  // ============ 国际长途 ============
   {
     id: 'france_paris',
     type: 'international',
@@ -102,14 +98,13 @@ export const TRAVEL_DESTINATIONS: TravelDestination[] = [
   },
 ];
 
-// 🔥 情绪与时间配置
-export const HAPPY_BUFF_DAYS = 3; // 旅游回来后，极好心情持续 3 天
-export const STRESS_START_DAYS = 30; // 30 天没旅游，开始有压力
-export const STRESS_MAX_DAYS = 90; // 90 天没旅游，极度压抑
+// 🔥 情绪与时间配置（保持不变）
+export const HAPPY_BUFF_DAYS = 3;
+export const STRESS_START_DAYS = 30;
+export const STRESS_MAX_DAYS = 90;
 
-// 🔥 不同类型旅游带来的压力缓解时间不同
 export const TRAVEL_BUFF_CONFIG = {
-  nearby: { buffDays: 1 }, // 散步缓解 1 天
-  domestic: { buffDays: 3 }, // 国内缓解 3 天
-  international: { buffDays: 7 }, // 出国缓解 7 天
+  nearby: { buffDays: 1 },
+  domestic: { buffDays: 3 },
+  international: { buffDays: 7 },
 };
