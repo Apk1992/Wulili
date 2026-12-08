@@ -1,4 +1,3 @@
-
 // src/screens/DeveloperConsoleScreen.tsx
 import React, { useState } from 'react';
 import {
@@ -21,7 +20,7 @@ import Button from '@/components/Button';
 import SettingRow from '@/components/SettingRow';
 import { useDialogueStore } from '@/store/useDialogueStore';
 import { useAppConfigStore } from '@/store/useAppConfigStore';
-import { TRAVEL_DESTINATIONS } from '@/data/travelConfig'; // 🔥 引入旅游数据
+import { useTravelStore } from '@/store/useTravelStore';
 import type { RootStackParamList } from '@/types/navigation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DeveloperConsole'>;
@@ -34,11 +33,13 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
   const [exportJson, setExportJson] = useState('');
   const [r2Path, setR2Path] = useState('');
 
+  // 🔥 全部加上安全访问符，防止 undefined 闪退
   const config = useAppConfigStore((s) => s.config);
   const dialogues = useDialogueStore((s) => s.dialogues);
-  
-  const userDialogues = dialogues.filter((d) => d.source === 'user');
-  const remoteDialogues = dialogues.filter((d) => d.source === 'remote');
+  const travelDestinations = useTravelStore((s) => s.destinations);
+
+  const userDialogues = dialogues?.filter((d) => d.source === 'user') ?? [];
+  const remoteDialogues = dialogues?.filter((d) => d.source === 'remote') ?? [];
 
   // ===== 导出台词 =====
   const handleExportDialogues = () => {
@@ -66,9 +67,9 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
 
   // 🔥 导出旅游数据
   const handleExportTravel = () => {
-    const json = JSON.stringify({ destinations: TRAVEL_DESTINATIONS }, null, 2);
+    const json = JSON.stringify({ destinations: travelDestinations }, null, 2);
     setExportTitle('导出：旅游地点与照片');
-    setR2Path('data/travel.json'); // 以后把 R2 这个文件替换掉
+    setR2Path('data/travel.json');
     setExportJson(json);
     setExportModalVisible(true);
   };
@@ -136,7 +137,6 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
             <Button label="导出全部配置并复制" icon="download" onPress={handleExportConfig} />
           </Card>
 
-          {/* 🔥 新增：导出旅游数据 */}
           <Card className="mb-3">
             <View className="flex-row items-center mb-1">
               <Ionicons name="airplane" size={16} color="#F59E0B" />
@@ -159,17 +159,57 @@ export function DeveloperConsoleScreen({ navigation }: Props): React.JSX.Element
         <Text className="px-4 pt-6 pb-2 text-xs font-bold text-text dark:text-dark-text">
           在此处修改内容
         </Text>
-        <SettingRow icon="chatbubble-ellipses" label="台词编辑器" value={`${remoteDialogues.length + userDialogues.length} 条`} onPress={() => navigation.navigate('DialogueEditor')} />
-        <SettingRow icon="restaurant" label="食物编辑器" value={`${config.foods.length} 项`} onPress={() => navigation.navigate('FoodEditor')} />
-        <SettingRow icon="medkit" label="药品编辑器" value={`${config.medicines.length} 项`} onPress={() => navigation.navigate('MedicineEditor')} />
-        <SettingRow icon="shirt" label="服装编辑器" value={`${config.outfits.length} 项`} onPress={() => navigation.navigate('OutfitEditor')} />
-        <SettingRow icon="glasses" label="配饰编辑器" value={`${config.accessories.length} 项`} onPress={() => navigation.navigate('AccessoryEditor')} />
-        <SettingRow icon="game-controller" label="小游戏编辑器" value={`${config.minigames.length} 项`} onPress={() => navigation.navigate('MinigameEditor')} />
+        <SettingRow 
+          icon="chatbubble-ellipses" 
+          label="台词编辑器" 
+          value={`${remoteDialogues.length + userDialogues.length} 条`} 
+          onPress={() => navigation.navigate('DialogueEditor')} 
+        />
+        <SettingRow 
+          icon="restaurant" 
+          label="食物编辑器" 
+          value={`${config?.foods?.length ?? 0} 项`} 
+          onPress={() => navigation.navigate('FoodEditor')} 
+        />
+        <SettingRow 
+          icon="medkit" 
+          label="药品编辑器" 
+          value={`${config?.medicines?.length ?? 0} 项`} 
+          onPress={() => navigation.navigate('MedicineEditor')} 
+        />
+        <SettingRow 
+          icon="shirt" 
+          label="服装编辑器" 
+          value={`${config?.outfits?.length ?? 0} 项`} 
+          onPress={() => navigation.navigate('OutfitEditor')} 
+        />
+        <SettingRow 
+          icon="glasses" 
+          label="配饰编辑器" 
+          value={`${config?.accessories?.length ?? 0} 项`} 
+          onPress={() => navigation.navigate('AccessoryEditor')} 
+        />
+        <SettingRow 
+          icon="game-controller" 
+          label="小游戏编辑器" 
+          value={`${config?.minigames?.length ?? 0} 项`} 
+          onPress={() => navigation.navigate('MinigameEditor')} 
+        />
         
-        {/* 🔥 新增入口 */}
-        <SettingRow icon="map" label="旅游地点编辑器" value={`${TRAVEL_DESTINATIONS.length} 个地点`} onPress={() => navigation.navigate('TravelEditor')} />
+        {/* 🔥 旅游编辑器入口 */}
+        <SettingRow 
+          icon="map" 
+          label="旅游地点编辑器" 
+          value={`${travelDestinations?.length ?? 0} 个地点`} 
+          onPress={() => navigation.navigate('TravelEditor')} 
+        />
         
-        <SettingRow icon="folder" label="回忆管理" value="上传、删除、重命名" onPress={() => navigation.navigate('MemoryManager')} />
+        <SettingRow 
+          icon="folder" 
+          label="回忆管理" 
+          value="上传、删除、重命名" 
+          onPress={() => navigation.navigate('MemoryManager')} 
+        />
 
         <View className="px-4 mt-8">
           <Button label="返回设置" variant="ghost" onPress={() => navigation.goBack()} />
