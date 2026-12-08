@@ -11,7 +11,7 @@ export type RootStackParamList = {
   FoodDetail: { foodId: string };
   Entertain: undefined;
   Album: undefined;
-  House: undefined; // 🔥 加上这个
+  House: undefined;
   Stream: undefined;
   Exercise: undefined;
   Medicine: undefined;
@@ -32,7 +32,8 @@ export type RootStackParamList = {
   OutfitEditor: undefined;
   AccessoryEditor: undefined;
   MinigameEditor: undefined;
-  MemoryManager: undefined;
+  TravelEditor: undefined;     // 🔥 新增：旅游地点编辑器
+  MemoryManager: undefined;    // 🔥 新增：回忆管理
 };
 
 declare global {
