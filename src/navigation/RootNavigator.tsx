@@ -30,6 +30,7 @@ import MedicineEditorScreen from '@/screens/MedicineEditorScreen';
 import OutfitEditorScreen from '@/screens/OutfitEditorScreen';
 import AccessoryEditorScreen from '@/screens/AccessoryEditorScreen';
 import MinigameEditorScreen from '@/screens/MinigameEditorScreen';
+import TravelEditorScreen from '@/screens/TravelEditorScreen'; // 🔥 新增
 import MemoryManagerScreen from '@/screens/MemoryManagerScreen';
 import { useTheme } from '@/hooks/useTheme';
 import type { RootStackParamList } from '@/types/navigation';
@@ -95,6 +96,8 @@ export function RootNavigator(): React.JSX.Element {
       <Stack.Screen name="OutfitEditor" component={OutfitEditorScreen} options={{ title: '服装编辑器' }} />
       <Stack.Screen name="AccessoryEditor" component={AccessoryEditorScreen} options={{ title: '配饰编辑器' }} />
       <Stack.Screen name="MinigameEditor" component={MinigameEditorScreen} options={{ title: '小游戏编辑器' }} />
+      {/* 🔥 新增旅游编辑器路由 */}
+      <Stack.Screen name="TravelEditor" component={TravelEditorScreen} options={{ title: '旅游地点编辑器' }} />
       <Stack.Screen name="MemoryManager" component={MemoryManagerScreen} options={{ title: '回忆管理' }} />
     </Stack.Navigator>
   );
